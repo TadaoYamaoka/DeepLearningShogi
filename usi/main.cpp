@@ -509,7 +509,7 @@ void MySearcher::goUct(Position& pos) {
 			: book.probe(pos, options["Book_File"], options["Best_Book_Move"]);
 		if (std::get<0>(bookMoveScore)) {
 			std::cout << "info"
-				<< " score cp " << std::get<1>(bookMoveScore)
+				<< " score cp " << usi_score_cp(std::get<1>(bookMoveScore))
 				<< " pv " << std::get<0>(bookMoveScore).toUSI()
 				<< std::endl;
 
@@ -731,8 +731,8 @@ bool make_book_entry_with_uct(const Position& pos, LimitsType& limits, const Key
 		const auto &child = movelist[i];
 		// 定跡追加
 		BookEntry be;
-		const auto wintrate = child.win / child.move_count;
-		be.score = Score(int(-log(1.0 / wintrate - 1.0) * 754.3));
+		const double winrate = static_cast<double>(child.win) / child.move_count;
+		be.score = Score(value_to_score(winrate, 754.3));
 		be.key = key;
 		be.fromToPro = static_cast<u16>(child.move.proFromAndTo());
 		be.count = (u16)((double)child.move_count / (double)current_root->move_count * 1000.0);

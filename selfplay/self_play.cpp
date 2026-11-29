@@ -268,13 +268,8 @@ bool compare_child_node_ptr_descending(const child_node_t* const lhs, const chil
 }
 
 // 価値(勝率)から評価値に変換
-inline s16 value_to_score(const float value) {
-	if (value == 1.0f)
-		return 30000;
-	else if (value == 0.0f)
-		return -30000;
-	else
-		return s16(-logf(1.0f / value - 1.0f) * 756.0864962951762f);
+inline s16 value_to_score(const double value) {
+	return value_to_hcpe_eval(value, 756.0864962951762);
 }
 
 // 詰み探索スロット
@@ -1306,7 +1301,7 @@ void UCTSearcher::NextStep()
 		}
 
 		const child_node_t* const uct_child = root_node->child.get();
-		float best_wp;
+		double best_wp;
 		Move best_move;
 		if (ply <= RANDOM_MOVE) {
 			// N手までは訪問数に応じた確率で選択する
@@ -1344,7 +1339,7 @@ void UCTSearcher::NextStep()
 			discrete_distribution<unsigned int> dist(probabilities.begin(), probabilities.end());
 			const auto sorted_select_index = dist(*mt_64);
 			best_move = sorted_uct_childs[sorted_select_index]->GetMove();
-			best_wp = sorted_uct_childs[sorted_select_index]->win / sorted_uct_childs[sorted_select_index]->move_count;
+			best_wp = static_cast<double>(sorted_uct_childs[sorted_select_index]->win) / sorted_uct_childs[sorted_select_index]->move_count;
 			SPDLOG_DEBUG(logger, "gpu_id:{} group_id:{} id:{} ply:{} {} random_move:{} winrate:{}", grp->gpu_id, grp->group_id, id, ply, pos_root->toSFEN(), best_move.toUSI(), best_wp);
 
 			// 局面追加
@@ -1418,7 +1413,7 @@ void UCTSearcher::NextStep()
 			}
 
 			// 選択した着手の勝率の算出
-			best_wp = uct_child[select_index].win / uct_child[select_index].move_count;
+			best_wp = static_cast<double>(uct_child[select_index].win) / uct_child[select_index].move_count;
 			// 勝ちの場合
 			if (child_lose_count > 0) {
 				best_wp = 1.0f;
@@ -1432,7 +1427,7 @@ void UCTSearcher::NextStep()
 
 			{
 				// 勝率が閾値を超えた場合、ゲーム終了
-				const float winrate = (best_wp - 0.5f) * 2.0f;
+				const float winrate = (static_cast<float>(best_wp) - 0.5f) * 2.0f;
 				if (WINRATE_THRESHOLD < abs(winrate)) {
 					if (pos_root->turn() == Black)
 						gameResult = (winrate < 0 ? WhiteWin : BlackWin);

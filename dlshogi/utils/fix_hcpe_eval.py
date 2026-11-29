@@ -16,7 +16,7 @@ def eval_to_value(score, a):
 hcpes = np.fromfile(args.hcpe, HuffmanCodedPosAndEval)
 
 turns = hcpes['hcp'][:,0] & 1 # hcpの1ビット目はturnを表す
-signs = 1 - turns.astype(np.int8) * 2 # 後手の符号を反転
+signs = 1 - turns.astype(np.int32) * 2 # 後手の符号を反転
 df = pd.DataFrame({'eval': hcpes['eval'] * signs, 'result': 2 - hcpes['gameResult']})
 
 print(df['eval'].describe())

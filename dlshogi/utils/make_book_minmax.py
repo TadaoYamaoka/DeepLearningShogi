@@ -170,7 +170,7 @@ def value_to_score(value, a=300):
 	elif value == 0.0:
 		return -30000
 	else:
-		return int(-math.log(1.0 / value - 1.0) * a)
+		return int(math.log(value / (1.0 - value)) * a)
 
 with open(args.book, 'w') as f:
     f.write('#YANEURAOU-DB2016 1.00\n')

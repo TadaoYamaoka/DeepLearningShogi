@@ -897,7 +897,7 @@ inline std::tuple<std::string, int, int, Move, float, Move> get_pv(const uct_nod
 {
 	const auto& best_root_uct_child = root_uct_node->child[best_root_child_index];
 	const int move_count = best_root_uct_child.move_count;
-	float best_wp = move_count > 0 ? best_root_uct_child.win / move_count : 0.5f;
+	double best_wp = move_count > 0 ? static_cast<double>(best_root_uct_child.win) / move_count : 0.5;
 
 	// 勝ちの場合
 	if (best_root_uct_child.IsLose()) {
@@ -909,10 +909,7 @@ inline std::tuple<std::string, int, int, Move, float, Move> get_pv(const uct_nod
 	}
 
 	const Move move = best_root_uct_child.GetMove();
-	const int cp =
-		best_wp == 1.0f ? 30000 :
-		best_wp == 0.0f ? -30000 :
-		int(-logf(1.0f / best_wp - 1.0f) * eval_coef);
+	const int cp = usi_score_cp(value_to_score(best_wp, eval_coef));
 
 	Move ponderMove = Move::moveNone();
 	string pv = move.toUSI();
@@ -939,7 +936,7 @@ inline std::tuple<std::string, int, int, Move, float, Move> get_pv(const uct_nod
 		depth++;
 	}
 
-	return std::make_tuple(std::move(pv), cp, depth, move, best_wp, ponderMove);
+	return std::make_tuple(std::move(pv), cp, depth, move, static_cast<float>(best_wp), ponderMove);
 }
 
 // 訪問回数に応じてランダムに子ノードを選択

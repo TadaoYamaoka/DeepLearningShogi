@@ -21,7 +21,7 @@ board = Board()
 
 i = 0
 for psv in psvs:
-    if abs(psv['score']) > limit_eval:
+    if abs(int(psv['score'])) > limit_eval:
         continue
     if limit_moves is not None and psv['gamePly'] > limit_moves:
         continue

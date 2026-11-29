@@ -46,11 +46,12 @@ def evaluate_and_write(indexes, copy_indexes, start_index, end_index):
     out_hcpes.tofile(f_out)
 
 def value_to_score(values, a):
-    scores = np.empty_like(values)
+    scores = np.empty_like(values, dtype=np.float64)
     scores[values == 1] = 30000
     scores[values == 0] = -30000
     mask = (values != 1) & (values != 0)
-    scores[mask] = -a * np.log(1 / values[mask] - 1)
+    p = values[mask].astype(np.float64, copy=False)
+    scores[mask] = a * np.log(p / (1.0 - p))
     scores = np.clip(scores, -30000, 30000)
     return scores
 

@@ -20,6 +20,7 @@
 */
 
 #include "book.hpp"
+#include "cppshogi.h"
 #include "position.hpp"
 #include "move.hpp"
 #include "usi.hpp"
@@ -213,11 +214,11 @@ std::tuple<Move, Score> Book::probeConsideringDraw(const Position& pos, const st
         case RepetitionDraw:
         {
             // 千日手の評価で上書き
-            const float drawValue = (pos.turn() == Black
+            const double drawValue = (pos.turn() == Black
                 ? static_cast<int>(pos.searcher()->options["Draw_Value_Black"])
-                : static_cast<int>(pos.searcher()->options["Draw_Value_White"])) / 1000.0f;
+                : static_cast<int>(pos.searcher()->options["Draw_Value_White"])) / 1000.0;
             const int evalCoef = static_cast<int>(pos.searcher()->options["Eval_Coef"]);
-            const Score drawScore = static_cast<Score>(static_cast<int>(-logf(1.0f / drawValue - 1.0f) * evalCoef));
+            const Score drawScore = static_cast<Score>(value_to_score(drawValue, evalCoef));
             entry.score = drawScore;
             break;
         }
@@ -327,10 +328,10 @@ Score Book::getMinMaxBookScore(Position& pos, Score alpha, Score beta, int depth
 // countが少ない評価値は信頼しない
 std::tuple<Move, Score> Book::probeConsideringDrawDepth(Position& pos, const std::string& fName) {
     const int evalCoef = static_cast<int>(pos.searcher()->options["Eval_Coef"]);
-    const float drawValueBlack = pos.searcher()->options["Draw_Value_Black"] / 1000.0f;
-    const float drawValueWhite = pos.searcher()->options["Draw_Value_White"] / 1000.0f;
-    const Score drawScoreBlack = static_cast<Score>(static_cast<int>(-logf(1.0f / drawValueBlack - 1.0f) * evalCoef));
-    const Score drawScoreWhite = static_cast<Score>(static_cast<int>(-logf(1.0f / drawValueWhite - 1.0f) * evalCoef));
+    const double drawValueBlack = pos.searcher()->options["Draw_Value_Black"] / 1000.0;
+    const double drawValueWhite = pos.searcher()->options["Draw_Value_White"] / 1000.0;
+    const Score drawScoreBlack = static_cast<Score>(value_to_score(drawValueBlack, evalCoef));
+    const Score drawScoreWhite = static_cast<Score>(value_to_score(drawValueWhite, evalCoef));
     const int depth = pos.searcher()->options["Book_Consider_Draw_Depth"];
 
     Score best = -ScoreInfinite;

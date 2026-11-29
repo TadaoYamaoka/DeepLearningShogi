@@ -1,5 +1,8 @@
 ﻿#pragma once
 
+#include <algorithm>
+#include <cmath>
+#include <limits>
 #include "init.hpp"
 #include "position.hpp"
 #include "generateMoves.hpp"
@@ -66,6 +69,22 @@ int make_move_label(const u16 move16, const Color color);
 // スケールパラメータは、elmo_for_learnの勝率から調査した値
 inline float score_to_value(const Score score) {
 	return 1.0f / (1.0f + expf(-(float)score * 0.0013226f));
+}
+
+inline int usi_score_cp(int score) {
+	return std::max<int>(-ScoreMaxEvaluate, std::min<int>(score, ScoreMaxEvaluate));
+}
+
+inline int value_to_score(double value, double scale) {
+	if (value <= 0.0) return -ScoreMaxEvaluate;
+	if (value >= 1.0) return ScoreMaxEvaluate;
+	return static_cast<int>(scale * std::log(value / (1.0 - value)));
+}
+
+inline s16 value_to_hcpe_eval(double value, double scale) {
+	const int score = value_to_score(value, scale);
+	return static_cast<s16>(std::max<int>(std::numeric_limits<s16>::min(),
+		std::min<int>(score, std::numeric_limits<s16>::max())));
 }
 
 struct HuffmanCodedPosAndEval2 {

@@ -24,12 +24,16 @@ MoveVisits = np.dtype([
     ])
 
 
+EVAL_LIMITS = np.iinfo(dtypeEval)
+
+
 def eval_from_value(value):
     if value == 1.0:
         return 30000
     if value == 0.0:
         return -30000
-    return int(-math.log(1.0 / value - 1.0) * 756.0864962951762)
+    score = int(math.log(value / (1.0 - value)) * 756.0864962951762)
+    return max(EVAL_LIMITS.min, min(score, EVAL_LIMITS.max))
 
 
 def parse_aoba_comment(comment):

@@ -97,10 +97,11 @@ while p < end:
         move_visits = np.frombuffer(f.read(MoveVisits.itemsize * candidate_num), MoveVisits, candidate_num)
         move = board.move_from_move16(move_info['selectedMove16'])
         if need_output:
+            score = int(move_info['eval'])
             if candidate_num > 0:
                 if args.aoba:
                     if args.out_v:
-                        v = 1.0 / (1.0 + math.exp(-move_info['eval'] * 0.0013226))
+                        v = 1.0 / (1.0 + math.exp(-score * 0.0013226))
                         comment = f"v={v:.3f},"
                     else:
                         comment = ''
@@ -110,12 +111,12 @@ while p < end:
                     for move16, visit_num in zip(move_visits['move16'], move_visits['visitNum']):
                         comment += ',' + move_to_csa(board.move_from_move16(move16)) + ',' + str(visit_num)
                 else:
-                    comment = '** ' + str(move_info['eval'] * (1 - board.turn * 2))
+                    comment = '** ' + str(score * (1 - board.turn * 2))
             else:
-                if args.aoba or move_info['eval'] == 0:
+                if args.aoba or score == 0:
                     comment = None
                 else:
-                    comment = '** ' + str(move_info['eval'] * (1 - board.turn * 2))
+                    comment = '** ' + str(score * (1 - board.turn * 2))
             csa.move(move, comment=comment, sep=sep)
         board.push(move)
         assert board.is_ok()

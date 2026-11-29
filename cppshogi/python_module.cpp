@@ -672,7 +672,7 @@ void __hcpe3_get_hcpe(const size_t index, char* ndhcpe) {
             max_prob = prob;
         }
     }
-    hcpe->eval = s16(-logf(1.0f / (hcpe3.value / hcpe3.count) - 1.0f) * 756.0f);
+    hcpe->eval = value_to_hcpe_eval(static_cast<double>(hcpe3.value) / hcpe3.count, 756.0);
     const auto result = (hcpe3.result / hcpe3.count);
     if (result < 0.5f) {
         hcpe->gameResult = hcpe3.hcp.color() == Black ? WhiteWin : BlackWin;
