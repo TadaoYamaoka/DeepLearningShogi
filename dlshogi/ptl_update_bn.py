@@ -6,6 +6,7 @@ class Model(BaseModel):
     def on_train_start(self):
         self.tmp_model = self.model
         self.model = self.ema_model
+        self._set_forward_model(self.ema_model)
         self.tmp_epoch = self.current_epoch
         self.tmp_step = self.global_step
         return super().on_train_start()
@@ -13,6 +14,7 @@ class Model(BaseModel):
     def on_train_end(self):
         super().on_train_end()
         self.model = self.tmp_model
+        self._set_forward_model(self.model)
         del self.tmp_model
 
     def optimizer_step(self, epoch, batch_idx, optimizer, optimizer_closure):
