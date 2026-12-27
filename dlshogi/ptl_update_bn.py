@@ -1,6 +1,5 @@
 ﻿import os
-from lightning.pytorch.cli import LightningCLI
-from dlshogi.ptl import Model as BaseModel, DataModule, serializers
+from dlshogi.ptl import CustomLightningCLI, Model as BaseModel, DataModule, serializers
 
 
 class Model(BaseModel):
@@ -38,7 +37,7 @@ class Model(BaseModel):
 
 
 def main():
-    LightningCLI(Model, DataModule)
+    CustomLightningCLI(Model, DataModule)
 
 
 if __name__ == "__main__":

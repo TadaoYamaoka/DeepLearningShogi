@@ -11,7 +11,8 @@ import torch.nn.functional as F
 from lightning.pytorch.callbacks.progress.tqdm_progress import Tqdm, TQDMProgressBar
 from lightning.pytorch.cli import LightningCLI, instantiate_class
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn, update_bn
-from torch.utils.data import DataLoader, Dataset, get_worker_info
+from torch.utils.data import DataLoader, Dataset, RandomSampler, get_worker_info
+from torch.utils.data.distributed import DistributedSampler
 
 from dlshogi import cppshogi, serializers
 from dlshogi.common import FEATURES1_NUM, FEATURES2_NUM, MAX_MOVE_LABEL_NUM
@@ -168,6 +169,37 @@ def collate(data):
     return data
 
 
+# The samplers below yield the same order as their base classes, but keep the
+# indices in a NumPy array so that the garbage collector does not have to
+# traverse a huge list of Python integers.
+def iter_indices(indices):
+    for i in range(0, len(indices), 65536):
+        yield from indices[i : i + 65536].tolist()
+
+
+class ArrayRandomSampler(RandomSampler):
+    """RandomSampler without replacement over the whole dataset."""
+
+    def __iter__(self):
+        g = torch.Generator()
+        g.manual_seed(int(torch.empty((), dtype=torch.int64).random_().item()))
+        yield from iter_indices(torch.randperm(len(self.data_source), generator=g).numpy())
+
+
+class ArrayDistributedSampler(DistributedSampler):
+    """Shuffled DistributedSampler."""
+
+    def __iter__(self):
+        g = torch.Generator()
+        g.manual_seed(self.seed + self.epoch)
+        n = len(self.dataset)
+        positions = np.arange(self.rank, self.total_size, self.num_replicas)
+        positions %= n  # wrap around for padding
+        indices = torch.randperm(n, generator=g).numpy()[positions]
+        del positions
+        yield from iter_indices(indices)
+
+
 class DataModule(pl.LightningDataModule):
     def __init__(
         self,
@@ -184,6 +216,7 @@ class DataModule(pl.LightningDataModule):
         num_workers=None,
         prefetch_factor=None,
         persistent_workers=None,
+        use_distributed_sampler=True,
     ):
         super().__init__()
         self.save_hyperparameters()
@@ -223,8 +256,22 @@ class DataModule(pl.LightningDataModule):
         if stage in ("fit", "validate", "test", "predict"):
             self.val_dataset = HcpeDataset(self.hparams.val_files)
 
-    def train_dataloader(self):
+    def train_dataloader(self, distributed=True):
         kwargs = {}
+        if (
+            distributed
+            and self.trainer is not None
+            and self.trainer.world_size > 1
+            and self.hparams.use_distributed_sampler
+        ):
+            kwargs["sampler"] = ArrayDistributedSampler(
+                self.train_dataset,
+                num_replicas=self.trainer.world_size,
+                rank=self.trainer.global_rank,
+                seed=int(os.getenv("PL_GLOBAL_SEED", 0)),
+            )
+        else:
+            kwargs["sampler"] = ArrayRandomSampler(self.train_dataset)
         if self.hparams.get("num_workers") is not None:
             kwargs["num_workers"] = self.hparams.num_workers
             if self.hparams.num_workers > 0:
@@ -237,7 +284,6 @@ class DataModule(pl.LightningDataModule):
         return DataLoader(
             self.train_dataset,
             batch_size=self.hparams.batch_size,
-            shuffle=True,
             drop_last=self.hparams.drop_last,
             collate_fn=collate,
             **kwargs,
@@ -377,7 +423,7 @@ class Model(pl.LightningModule):
 
             def data_loader():
                 for x1, x2, _, _, _ in Tqdm(
-                    self.trainer.datamodule.train_dataloader(),
+                    self.trainer.datamodule.train_dataloader(distributed=False),
                     desc="update_bn",
                     dynamic_ncols=True,
                     bar_format=TQDMProgressBar.BAR_FORMAT,
@@ -467,6 +513,9 @@ def _has_trainable_no_decay(model):
 class CustomLightningCLI(LightningCLI):
     def add_arguments_to_parser(self, parser):
         super().add_arguments_to_parser(parser)
+        parser.link_arguments(
+            "trainer.use_distributed_sampler", "data.use_distributed_sampler"
+        )
         parser.add_argument("--param_optimizers", type=dict, default={},
                             help="{tag: optimizer config (class_path/init_args)}; "
                                  "optimizes model.<tag>_parameters() with that optimizer")
