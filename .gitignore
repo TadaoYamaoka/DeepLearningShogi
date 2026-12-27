@@ -258,3 +258,4 @@ lightning_logs/
 .devcontainer/
 __pycache__/
 *.so
+/experiments
