@@ -8,11 +8,11 @@ class my_build_ext(build_ext):
     def build_extensions(self):
         if self.compiler.compiler_type == 'unix':
             for e in self.extensions:
-                e.extra_compile_args = ['-std=c++17', '-msse4.2', '-mavx2', '-fopenmp']
-                e.extra_link_args = ['-lgomp']
+                e.extra_compile_args = ['-std=c++17', '-msse4.2', '-mavx2', '-pthread']
+                e.extra_link_args = ['-pthread']
         elif self.compiler.compiler_type == 'msvc':
             for e in self.extensions:
-                e.extra_compile_args = ['/std:c++17', '/arch:AVX2', '/openmp']
+                e.extra_compile_args = ['/std:c++17', '/arch:AVX2']
 
         build_ext.build_extensions(self)
 

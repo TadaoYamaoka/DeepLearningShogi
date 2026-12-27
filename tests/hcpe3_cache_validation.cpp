@@ -2,14 +2,17 @@
 #include "python_module.h"
 
 #include <cstdio>
+#include <deque>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
 
 TrainingData get_cache(size_t i);
-TrainingData get_cache_with_lock(size_t i);
 void close_hcpe3_cache();
+extern std::vector<TrainingData> trainingData;
+extern std::deque<std::ifstream> cache_streams;
 
 namespace {
 const char* path = "hcpe3_cache_validation.cache";
@@ -47,9 +50,8 @@ int main() {
         for (const size_t candidates : {size_t(0), size_t(1), size_t(MaxLegalMoves)}) {
             write_cache(1, {dataBegin}, sizeof(Hcpe3CacheBody) + candidates * sizeof(Hcpe3CacheCandidate));
             check(__hcpe3_load_cache(path) == 1, "valid cache was rejected");
-            // Both readers must accept the largest record that fits their buffers.
-            get_cache(0);
-            get_cache_with_lock(0);
+            // The reader must accept the largest record that fits its buffer.
+            check(get_cache(0).count == 0, "valid record was not read");
         }
 
         write_cache(0, {}, 0);
@@ -71,6 +73,64 @@ int main() {
         expect_rejected();
         write_cache(1, {}, 0);
         expect_rejected();
+
+        // Only the first and last records are checked at load time, so an
+        // invalid record between them must be rejected when it is read,
+        // including on a worker thread of the decoder.
+        const size_t begin = 5 * sizeof(size_t);
+        const size_t size = sizeof(Hcpe3CacheBody);
+        write_cache(4, {begin, begin + size, begin + 2 * size + 1, begin + 3 * size}, 4 * size);
+        check(__hcpe3_load_cache(path) == 4, "cache with valid ends was rejected");
+        get_cache(0);
+        get_cache(3);
+        // A failed read must not prevent later reads on the same stream.
+        cache_streams.front().setstate(std::ios::failbit);
+        get_cache(0);
+        for (const size_t i : {size_t(1), size_t(2), size_t(4)}) {
+            bool rejected = false;
+            try { get_cache(i); }
+            catch (const std::runtime_error&) { rejected = true; }
+            check(rejected, "invalid record was accepted");
+        }
+        for (const int threads : {1, 2, 4, 8}) {
+            size_t index[]{1, 2, 1, 2};
+            std::vector<features1_t> features1(4);
+            std::vector<features2_t> features2(4);
+            std::vector<float> probability(4 * 9 * 9 * MAX_MOVE_LABEL_NUM), result(4), value(4);
+            bool rejected = false;
+            try {
+                __hcpe3_decode_with_value(4, (char*)index, (char*)features1.data(), (char*)features2.data(),
+                    (char*)probability.data(), (char*)result.data(), (char*)value.data(), threads);
+            }
+            catch (const std::runtime_error&) { rejected = true; }
+            check(rejected, "decoder did not report an invalid record");
+        }
+
+        // Streams opened after loading must refer to the same file even if
+        // the current directory has changed.
+        const auto re_eval = [](std::vector<size_t> index) {
+            std::vector<float> values(index.size());
+            __hcpe3_cache_re_eval(index.size(), (char*)index.data(), nullptr, (char*)values.data(), 0, 0, 0, 0, 1);
+        };
+        check(__hcpe3_load_cache(path) == 4, "cache with valid ends was rejected");
+        const auto directory = std::filesystem::current_path();
+        std::filesystem::current_path(directory.root_path());
+        try { re_eval({0, 3, 0, 3}); }
+        catch (...) {
+            std::filesystem::current_path(directory);
+            throw;
+        }
+        std::filesystem::current_path(directory);
+        check(trainingData.size() == 4, "re-evaluated records are missing");
+
+        // Only a worker thread fails here. The exception must reach the
+        // caller without leaving partially processed data.
+        bool rejected = false;
+        try { re_eval({0, 1}); }
+        catch (const std::runtime_error&) { rejected = true; }
+        check(rejected && trainingData.size() == 4, "failed re-evaluation left incomplete data");
+        trainingData.clear();
+
         close_hcpe3_cache();
         std::remove(path);
         std::cout << "All hcpe3 cache validation tests passed\n";
