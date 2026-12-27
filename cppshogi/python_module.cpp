@@ -279,7 +279,12 @@ void read_hcpe3_cache(std::ifstream& ifs, char* buffer, const std::streamsize si
 
 size_t __hcpe3_load_cache(const std::string& filepath) {
     close_hcpe3_cache();
-    cache = new std::ifstream(filepath, std::ios::binary);
+    cache = new std::ifstream();
+    // ランダムアクセスで余分に読み込まないよう、バッファを無効化する
+    // libstdc++はopen前、MSVCはopen後の指定のみ有効なため、両方で指定する
+    cache->rdbuf()->pubsetbuf(nullptr, 0);
+    cache->open(filepath, std::ios::binary);
+    cache->rdbuf()->pubsetbuf(nullptr, 0);
     const auto fail = [&filepath](const char* message) {
         close_hcpe3_cache();
         throw std::runtime_error(message + filepath);
