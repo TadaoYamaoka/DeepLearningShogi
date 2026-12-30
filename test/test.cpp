@@ -1060,6 +1060,12 @@ TEST(NyugyokuFeaturesTest, make_input_features) {
     initTable();
     Position pos;
 
+    const auto expectedScore = [](int remainingPoints) {
+        std::vector<float> score(MAX_NYUGYOKU_SCORE, 0.0f);
+        score.at(remainingPoints) = 1.0f;
+        return score;
+    };
+
     // case 1
     {
         pos.set("8l/+S8/1P4+Sp1/K4p+B1p/PNG1g2G1/2P2P2P/6+n+rk/3r5/L2+lP4 b G2SN7Pbnl2p 1");
@@ -1111,14 +1117,14 @@ TEST(NyugyokuFeaturesTest, make_input_features) {
         begin = end, end = begin + MAX_NYUGYOKU_OPP_FIELD;
         EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 0, 0, 0, 1, 0, 0}), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_SCORE;
-        EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 0, 0, 0, 0, 0, 0}), (std::vector<float>{begin, end}));
+        EXPECT_EQ(expectedScore(14), (std::vector<float>{begin, end}));
         // 後手入玉特徴量
         begin = end, end = begin + 1;
         EXPECT_EQ((std::vector<float>{1, }), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_OPP_FIELD;
         EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 0, 0, 1, 0, 0, 0}), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_SCORE;
-        EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 0, 0, 1, 0, 0, 0}), (std::vector<float>{begin, end}));
+        EXPECT_EQ(expectedScore(6), (std::vector<float>{begin, end}));
     }
 
     // case 2
@@ -1170,14 +1176,48 @@ TEST(NyugyokuFeaturesTest, make_input_features) {
         begin = end, end = begin + MAX_NYUGYOKU_OPP_FIELD;
         EXPECT_EQ((std::vector<float>{0, 0, 1, 0, 0, 0, 0, 0, 0, 0}), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_SCORE;
-        EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 0, 0, 0, 0, 0, 1}), (std::vector<float>{begin, end}));
+        EXPECT_EQ(expectedScore(9), (std::vector<float>{begin, end}));
         // 先手入玉特徴量
         begin = end, end = begin + 1;
         EXPECT_EQ((std::vector<float>{1, }), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_OPP_FIELD;
         EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 1, 0, 0, 0, 0, 0}), (std::vector<float>{begin, end}));
         begin = end, end = begin + MAX_NYUGYOKU_SCORE;
-        EXPECT_EQ((std::vector<float>{0, 0, 0, 0, 1, 0, 0, 0, 0, 0}), (std::vector<float>{begin, end}));
+        EXPECT_EQ(expectedScore(4), (std::vector<float>{begin, end}));
+    }
+}
+
+TEST(NyugyokuFeaturesTest, remaining_pieces_and_points) {
+    initTable();
+    struct Case {
+        const char* sfen;
+        int remainingPieces;
+        int remainingPoints;
+    };
+    // 先手は10枚・28点、後手は10枚・27点。超過した項目は残り0とする。
+    const Case cases[] = {
+        {"+P+P+P+P+P+P+P+P+P/9/9/9/9/9/9/9/K7k b 2RB3G 1", 1, 1},
+        {"+P+P+P+P+P+P+P+P+P/+P8/9/9/9/9/9/9/K7k b 2RB3G 1", 0, 0},
+        {"+P+P+P+P+P+P+P+P+P/+P+P7/9/9/9/9/9/9/K7k b 2RB 1", 0, 2},
+        {"+P+P+P+P+P+P+P+P+P/9/9/9/9/9/9/9/K7k b 2R2B 1", 1, 0},
+        {"K7k/9/9/9/9/9/9/9/+p+p+p+p+p+p+p+p+p w 2rb2g 1", 1, 1},
+        {"K7k/9/9/9/9/9/9/7+p+p/+p+p+p+p+p+p+p+p+p w 2rb2g 1", 0, 0},
+    };
+
+    constexpr int piecesBegin = MAX_FEATURES2_HAND_NUM + 1 /*王手*/ + 1 /*入玉*/;
+    constexpr int pointsBegin = piecesBegin + MAX_NYUGYOKU_OPP_FIELD;
+    for (const auto& tc : cases) {
+        SCOPED_TRACE(tc.sfen);
+        Position pos;
+        pos.set(tc.sfen);
+        features1_t features1{};
+        features2_t features2{};
+        make_input_features(pos, features1, features2);
+
+        for (int i = piecesBegin; i < pointsBegin + MAX_NYUGYOKU_SCORE; ++i) {
+            const bool active = i == piecesBegin + tc.remainingPieces || i == pointsBegin + tc.remainingPoints;
+            EXPECT_EQ(active ? 1.0f : 0.0f, features2[i][0]) << "channel " << i;
+        }
     }
 }
 #endif

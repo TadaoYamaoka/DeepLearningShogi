@@ -18,7 +18,7 @@ constexpr int MAX_HGOLD_NUM = 4;
 constexpr int MAX_HBISHOP_NUM = 2;
 constexpr int MAX_HROOK_NUM = 2;
 
-constexpr u32 MAX_PIECES_IN_HAND[] = {
+constexpr int MAX_PIECES_IN_HAND[] = {
 	MAX_HPAWN_NUM, // PAWN
 	MAX_HLANCE_NUM, // LANCE
 	MAX_HKNIGHT_NUM, // KNIGHT
@@ -27,19 +27,19 @@ constexpr u32 MAX_PIECES_IN_HAND[] = {
 	MAX_HBISHOP_NUM, // BISHOP
 	MAX_HROOK_NUM, // ROOK
 };
-constexpr u32 MAX_PIECES_IN_HAND_SUM = MAX_HPAWN_NUM + MAX_HLANCE_NUM + MAX_HKNIGHT_NUM + MAX_HSILVER_NUM + MAX_HGOLD_NUM + MAX_HBISHOP_NUM + MAX_HROOK_NUM;
-constexpr u32 MAX_FEATURES2_HAND_NUM = (int)ColorNum * MAX_PIECES_IN_HAND_SUM;
+constexpr int MAX_PIECES_IN_HAND_SUM = MAX_HPAWN_NUM + MAX_HLANCE_NUM + MAX_HKNIGHT_NUM + MAX_HSILVER_NUM + MAX_HGOLD_NUM + MAX_HBISHOP_NUM + MAX_HROOK_NUM;
+constexpr int MAX_FEATURES2_HAND_NUM = (int)ColorNum * MAX_PIECES_IN_HAND_SUM;
 
 #ifdef NYUGYOKU_FEATURES
-constexpr u32 MAX_NYUGYOKU_OPP_FIELD = 10; // 敵陣三段目以内の駒(10枚までの残り枚数)
-constexpr u32 MAX_NYUGYOKU_SCORE = 20; // 点数(先手28点、後手27点までの残り枚数)
-constexpr u32 MAX_FEATURES2_NYUGYOKU_NUM = 1/*入玉*/ + MAX_NYUGYOKU_OPP_FIELD + MAX_NYUGYOKU_SCORE;
+constexpr int MAX_NYUGYOKU_OPP_FIELD = 10; // 敵陣三段目以内の駒(10枚までの残り枚数)
+constexpr int MAX_NYUGYOKU_SCORE = 20; // 点数(先手28点、後手27点までの残り点数)
+constexpr int MAX_FEATURES2_NYUGYOKU_NUM = 1/*入玉*/ + MAX_NYUGYOKU_OPP_FIELD + MAX_NYUGYOKU_SCORE;
 #endif
 
 constexpr int PIECETYPE_NUM = 14; // 駒の種類
 constexpr int MAX_ATTACK_NUM = 3; // 利き数の最大値
-constexpr u32 MAX_FEATURES1_NUM = PIECETYPE_NUM/*駒の配置*/ + PIECETYPE_NUM/*駒の利き*/ + MAX_ATTACK_NUM/*利き数*/;
-constexpr u32 MAX_FEATURES2_NUM = MAX_FEATURES2_HAND_NUM + 1/*王手*/
+constexpr int MAX_FEATURES1_NUM = PIECETYPE_NUM/*駒の配置*/ + PIECETYPE_NUM/*駒の利き*/ + MAX_ATTACK_NUM/*利き数*/;
+constexpr int MAX_FEATURES2_NUM = MAX_FEATURES2_HAND_NUM + 1/*王手*/
 #ifdef NYUGYOKU_FEATURES
     + (int)ColorNum * MAX_FEATURES2_NYUGYOKU_NUM
 #endif
